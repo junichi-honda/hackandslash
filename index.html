@@ -476,6 +476,7 @@
           <div class="statline"><span>回避率</span><b id="statEva">0%</b></div>
           <div class="statline"><span>クリ率</span><b id="statCrit">0%</b></div>
           <div class="statline"><span>攻撃速度</span><b id="statAspd">0.0/s</b></div>
+          <div class="statline"><span>セット装備効果</span><b id="setBonusText">なし</b></div>
         </div>
 
         <div class="ph" style="border-radius:12px;border:1px solid rgba(255,255,255,0.08);">
@@ -563,6 +564,35 @@
     ring:   { label:"指輪", icon:"💍" },
     boots:  { label:"靴", icon:"👢" },
   };
+  const ITEM_SETS = [
+    {
+      id: "berserker",
+      name: "狂戦士",
+      bonus: {
+        2: { atk: 8 },
+        4: { atk: 20, crit: 0.04 },
+        5: { atk: 30, crit: 0.08, aspd: 0.4 },
+      }
+    },
+    {
+      id: "guardian",
+      name: "守護者",
+      bonus: {
+        2: { def: 6 },
+        4: { def: 15, hp: 60 },
+        5: { def: 22, hp: 120, eva: 0.03 },
+      }
+    },
+    {
+      id: "windrunner",
+      name: "疾風",
+      bonus: {
+        2: { aspd: 0.2 },
+        4: { aspd: 0.45, eva: 0.03 },
+        5: { aspd: 0.7, eva: 0.06, crit: 0.03 },
+      }
+    },
+  ];
   const AREA_NAMES = [
     "古き街道",      // Stage 1
     "霧の森",        // Stage 2
@@ -644,6 +674,7 @@
     statEva: $("statEva"),
     statCrit: $("statCrit"),
     statAspd: $("statAspd"),
+    setBonusText: $("setBonusText"),
     filterRarity: $("filterRarity"),
     filterSlot: $("filterSlot"),
     search: $("search"),
@@ -661,6 +692,39 @@
   };
 
   // ---------- Core Calculations ----------
+  function calcSetBonus(){
+    const counts = {};
+    for (const k of Object.keys(state.player.equip)){
+      const it = state.player.equip[k];
+      if (!it || !it.setId) continue;
+      counts[it.setId] = (counts[it.setId] || 0) + 1;
+    }
+
+    const total = { atk:0, def:0, hp:0, eva:0, crit:0, aspd:0 };
+    const active = [];
+
+    for (const set of ITEM_SETS){
+      const count = counts[set.id] || 0;
+      if (count < 2) continue;
+
+      let tier = 0;
+      if (count >= 5) tier = 5;
+      else if (count >= 4) tier = 4;
+      else if (count >= 2) tier = 2;
+
+      const bonus = set.bonus[tier];
+      if (!bonus) continue;
+      total.atk += bonus.atk || 0;
+      total.def += bonus.def || 0;
+      total.hp += bonus.hp || 0;
+      total.eva += bonus.eva || 0;
+      total.crit += bonus.crit || 0;
+      total.aspd += bonus.aspd || 0;
+      active.push({ name:set.name, count, tier, bonus });
+    }
+    return { total, active };
+  }
+
   function calcStats(){
     const p = state.player;
     const s = { ...p.base };
@@ -674,6 +738,16 @@
       s.crit+= it.stats.crit|| 0;
       s.aspd+= it.stats.aspd|| 0;
     }
+
+    const setBonus = calcSetBonus();
+    s.atk += setBonus.total.atk;
+    s.def += setBonus.total.def;
+    s.hp += setBonus.total.hp;
+    s.eva += setBonus.total.eva;
+    s.crit += setBonus.total.crit;
+    s.aspd += setBonus.total.aspd;
+    s.setBonus = setBonus;
+
     // bounds
     s.eva  = clamp(s.eva, 0, 0.45);
     s.crit = clamp(s.crit,0, 0.60);
@@ -887,14 +961,17 @@
 
     const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + String(Math.random());
 
+    const set = pick(ITEM_SETS);
     const name = (() => {
       const pre = rarity==="common" ? "木製" : (rarity==="rare" ? "鍛造" : "神秘");
       const mid = slot==="weapon" ? "の剣" : slot==="shield" ? "の盾" : slot==="armor" ? "の鎧" : slot==="ring" ? "の指輪" : "の靴";
-      return `${pre}${mid}`;
+      return `${set.name}${pre}${mid}`;
     })();
 
     return {
       id, slot, rarity, lv, name, stats, isNew:true,
+      setId: set.id,
+      setName: set.name,
       createdAt: performance.now()
     };
   }
@@ -1204,6 +1281,15 @@
     dom.statCrit.innerHTML = `<span class="stat-total">${pct(st.crit)}</span> <span class="stat-detail">(${(base.crit*100).toFixed(1)}+${(equipCrit*100).toFixed(1)})</span>`;
     dom.statAspd.innerHTML = `<span class="stat-total">${st.aspd.toFixed(1)}/s</span> <span class="stat-detail">(${base.aspd.toFixed(1)}+${equipAspd.toFixed(1)})</span>`;
 
+    if (st.setBonus.active.length){
+      const activeText = st.setBonus.active.map(set => `${set.name} ${set.count}部位(T${set.tier})`).join(" / ");
+      dom.setBonusText.textContent = activeText;
+      dom.setBonusText.style.color = "#43e97b";
+    } else {
+      dom.setBonusText.textContent = "なし";
+      dom.setBonusText.style.color = "";
+    }
+
     dom.invCount.textContent = state.inv.length;
     dom.lastDrop.textContent = state.lastDrop;
   }
@@ -1223,7 +1309,7 @@
         <div class="meta">
           <div class="k">${meta.label}</div>
           <div class="v">${it ? `<b>${it.name}</b> <span class="small">Lv${it.lv} (${RARITIES[it.rarity].name})</span>` : `<span class="small">未装備</span>`}</div>
-          <div class="small">${it ? itemAffText(it) : ""}</div>
+          <div class="small">${it ? `${itemAffText(it)} / ${it.setName}セット` : ""}</div>
         </div>
       `;
       dom.equipGrid.appendChild(el);
@@ -1276,6 +1362,7 @@
           <div class="sub">
             <span>${SLOT_META[it.slot].label}</span>
             <span>${RARITIES[it.rarity].name}</span>
+            <span>${it.setName}セット</span>
           </div>
           <div class="aff">${itemAffText(it)}</div>
           <div class="actions">
@@ -1366,6 +1453,20 @@
     dom.clearPopup.classList.remove("active");
   });
 
+  function ensureItemSetInfo(it){
+    if (!it) return it;
+    if (it.setId && it.setName) return it;
+    const fallback = ITEM_SETS[Math.floor(Math.random() * ITEM_SETS.length)];
+    return { ...it, setId: fallback.id, setName: fallback.name };
+  }
+
+  function normalizeItemCollections(){
+    for (const slot of Object.keys(state.player.equip)){
+      state.player.equip[slot] = ensureItemSetInfo(state.player.equip[slot]);
+    }
+    state.inv = state.inv.map(ensureItemSetInfo);
+  }
+
   // ---------- Save/Load ----------
   function save(){
     const payload = {
@@ -1415,6 +1516,7 @@
 
       dom.autoDiscardCommon.checked = !!state.flags.autoDiscardCommon;
       dom.autoEquipBetter.checked = !!state.flags.autoEquipBetter;
+      normalizeItemCollections();
       return true;
     }catch{
       return false;
@@ -1429,6 +1531,7 @@
     nextEnemy();
     state.player.hp = calcStats().hp;
   }
+  normalizeItemCollections();
   state.running = true; // 起動時は常に自動開始
   renderAll();
   requestAnimationFrame(loop);
