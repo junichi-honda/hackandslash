@@ -1,0 +1,1598 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>はじめてのハクスラ</title>
+  <!-- Capacitor bridge (injected at runtime by the Android shell) -->
+  <script src="capacitor.js"></script>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1b33;
+      --panel2:#122244;
+      --line:#223a66;
+      --text:#d7e3ff;
+      --muted:#92a7d6;
+      --good:#43e97b;
+      --warn:#ffb703;
+      --bad:#ff5d5d;
+      --rare:#7c5cff;
+      --epic:#ff4fd8;
+      --btn:#1a2f58;
+      --btn2:#21406f;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(1200px 700px at 60% 20%, #1a2a52 0%, var(--bg) 45%, #070c16 100%);
+      color:var(--text);
+    }
+    .app{max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+    .top{
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .battlebar{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:10px 12px;background: rgba(0,0,0,0.25);
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      gap:10px;flex-wrap:wrap;
+    }
+    .title{font-weight:700;letter-spacing:.3px}
+    .small{color:var(--muted);font-size:12px}
+    .pill{
+      font-size:12px;color:var(--text);
+      padding:6px 10px;border-radius:999px;
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.05);
+      display:flex;gap:8px;align-items:center;
+    }
+    .pill.btn{
+      background: var(--btn);
+      border:1px solid var(--line);
+      cursor:pointer;
+      transition: all 0.15s ease;
+    }
+    .pill.btn:hover{
+      background: var(--btn2);
+      border-color: var(--rare);
+      box-shadow: 0 0 8px rgba(124,92,255,0.3);
+    }
+    .pill.btn:active{
+      transform: scale(0.96);
+    }
+    .pill b{font-size:12px}
+    .battle{
+      height:250px;
+      position:relative;
+      background:
+        radial-gradient(600px 250px at 55% 60%, rgba(67,233,123,0.08), rgba(0,0,0,0) 60%),
+        linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0)),
+        linear-gradient(0deg, rgba(0,0,0,0.45), rgba(0,0,0,0));
+    }
+    .arena{
+      position:absolute;inset:0;
+      display:flex;align-items:center;justify-content:space-between;
+      padding:22px 22px;
+    }
+    .char{
+      width:180px;height:180px;
+      display:flex;align-items:center;justify-content:center;
+      gap:14px;
+    }
+    .sprite{
+      width:84px;height:84px;border-radius:18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      border:1px solid rgba(255,255,255,0.10);
+      box-shadow: 0 10px 35px rgba(0,0,0,0.35);
+      display:flex;align-items:center;justify-content:center;
+      position:relative;
+      overflow:hidden;
+    }
+    .sprite::after{
+      content:"";
+      position:absolute;inset:-40px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.22), rgba(255,255,255,0) 55%);
+      transform: rotate(18deg);
+    }
+    .sprite .emoji{
+      font-size:34px;filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35));
+      position:relative;z-index:1;
+    }
+    .nameplate{display:flex;flex-direction:column;gap:8px;width:100%}
+    .hpbar{height:10px;border-radius:999px;background: rgba(255,255,255,0.08);overflow:hidden;border:1px solid rgba(255,255,255,0.08)}
+    .hpfill{height:100%;width:50%;background: linear-gradient(90deg, var(--bad), var(--warn));}
+    .hpmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+    .expbar{height:6px;border-radius:999px;background: rgba(255,255,255,0.08);overflow:hidden;border:1px solid rgba(255,255,255,0.08);margin-top:4px}
+    .expfill{height:100%;width:0%;background: linear-gradient(90deg, #6366f1, #818cf8);}
+    .floaters{
+      position:absolute;inset:0;pointer-events:none;
+      overflow:hidden;
+    }
+    .floater{
+      position:absolute;
+      font-weight:700;
+      text-shadow:0 8px 18px rgba(0,0,0,0.55);
+      opacity:0;
+      transform: translateY(10px);
+      animation: pop 900ms ease-out forwards;
+    }
+    .floater.big{
+      font-size:1.5em;
+      animation: popBig 1800ms ease-out forwards;
+    }
+    @keyframes pop{
+      0%{opacity:0;transform:translateY(10px) scale(.95)}
+      20%{opacity:1;transform:translateY(0) scale(1)}
+    }
+    @keyframes popBig{
+      0%{opacity:0;transform:translateY(10px) scale(.8)}
+      15%{opacity:1;transform:translateY(0) scale(1.2)}
+      30%{transform:translateY(-5px) scale(1.1)}
+      100%{opacity:0;transform:translateY(-30px) scale(1)}
+      100%{opacity:0;transform:translateY(-26px) scale(1)}
+    }
+    @keyframes enemyDeath{
+      0%{opacity:1;transform:scale(1) rotate(0deg)}
+      50%{opacity:0.6;transform:scale(1.1) rotate(5deg)}
+      100%{opacity:0;transform:scale(0) rotate(-10deg)}
+    }
+    .enemy-death{
+      animation: enemyDeath 400ms ease-out forwards;
+    }
+    .bottom{
+      display:grid;
+      grid-template-columns: 320px 1fr;
+      gap:12px;
+    }
+    @media (max-width:860px){
+      .bottom{grid-template-columns:1fr}
+    }
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .ph{
+      padding:10px 12px;
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background: rgba(0,0,0,0.18);
+    }
+    .ph .h{font-weight:700}
+    .content{padding:12px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .slot{
+      background: rgba(0,0,0,0.25);
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:12px;
+      padding:10px;
+      display:flex;gap:10px;align-items:center;
+    }
+    .slot.highlight{
+      border:2px solid #ffd700;
+      box-shadow:0 0 12px rgba(255,215,0,0.6);
+      animation: pulseHighlight 1s ease-in-out infinite;
+    }
+    @keyframes pulseHighlight{
+      0%,100%{box-shadow:0 0 12px rgba(255,215,0,0.6)}
+      50%{box-shadow:0 0 20px rgba(255,215,0,0.9)}
+    }
+    .ico{
+      width:38px;height:38px;border-radius:12px;
+      display:flex;align-items:center;justify-content:center;
+      background: rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.09);
+    }
+    .slot .meta{display:flex;flex-direction:column;gap:2px}
+    .slot .meta .k{font-size:12px;color:var(--muted)}
+    .slot .meta .v{font-size:13px}
+    .statline{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,0.08)}
+    .statline:last-child{border-bottom:none}
+    .stat-total{font-size:14px;font-weight:700;color:var(--text)}
+    .stat-detail{font-size:11px;color:var(--muted);opacity:0.8}
+    .btnrow{display:flex;flex-wrap:wrap;gap:8px}
+    button{
+      cursor:pointer;
+      background: linear-gradient(180deg, var(--btn2), var(--btn));
+      border:1px solid rgba(255,255,255,0.10);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:700;
+      letter-spacing:.2px;
+      transition: all 0.15s ease;
+    }
+    button:hover{
+      border-color: var(--rare);
+      box-shadow: 0 0 8px rgba(124,92,255,0.3);
+    }
+    button:active{transform: translateY(1px);box-shadow:none}
+    .toggle{
+      display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;
+      user-select:none;
+    }
+    .toggle input{transform:scale(1.05)}
+    .invtop{
+      display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+    }
+    select, input[type="text"]{
+      background: rgba(0,0,0,0.25);
+      border:1px solid rgba(255,255,255,0.10);
+      color:var(--text);
+      border-radius:12px;
+      padding:9px 10px;
+      outline:none;
+    }
+    .inv{
+      margin-top:10px;
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap:10px;
+    }
+    @media (max-width:520px){
+      .inv{grid-template-columns:1fr}
+    }
+    .item{
+      background: rgba(0,0,0,0.25);
+      border:1px solid rgba(255,255,255,0.10);
+      border-radius:12px;
+      padding:10px;
+      display:flex;gap:10px;
+      position:relative;
+    }
+    .tag{
+      position:absolute;top:8px;right:8px;
+      font-size:11px;padding:4px 8px;border-radius:999px;
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.05);
+      color:var(--muted);
+    }
+    .tag.new{color:#cfe8ff;border-color: rgba(207,232,255,0.25)}
+    .tag.rare{color:#e7dbff;border-color: rgba(124,92,255,0.35)}
+    .tag.epic{color:#ffe0fb;border-color: rgba(255,79,216,0.35)}
+    .rarity-common{border-color: rgba(255,255,255,0.10)}
+    .rarity-rare{border-color: rgba(124,92,255,0.50)}
+    .rarity-epic{border-color: rgba(255,79,216,0.50)}
+    .item .left{display:flex;flex-direction:column;gap:6px;min-width:42px}
+    .item .left .badge{
+      width:42px;height:42px;border-radius:14px;
+      display:flex;align-items:center;justify-content:center;
+      background: rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.10);
+      font-size:18px;
+    }
+    .item .right{flex:1;display:flex;flex-direction:column;gap:6px}
+    .item .name{font-weight:800}
+    .item .sub{font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+    .item .aff{font-size:12px;color:var(--text);display:flex;gap:10px;flex-wrap:wrap}
+    .item .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+    .item .actions button{padding:7px 10px;border-radius:10px;font-weight:800;font-size:12px}
+    .footerbar{
+      display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+      padding:10px 12px;border-top:1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.18);
+      color:var(--muted);font-size:12px;
+    }
+    .version{
+      position:fixed;top:10px;right:14px;
+      font-size:11px;color:var(--muted);
+      opacity:0.6;
+      z-index:100;
+    }
+    /* Tutorial Popup */
+    .popup-overlay {
+      display:none;
+      position:fixed;
+      top:0; left:0; right:0; bottom:0;
+      background:rgba(0,0,0,0.7);
+      z-index:1000;
+      justify-content:center;
+      align-items:center;
+      cursor:pointer;
+    }
+    .popup-overlay.active { display:flex; }
+    .popup-box {
+      background:linear-gradient(135deg, #1a237e 0%, #283593 100%);
+      border:2px solid #7c4dff;
+      border-radius:12px;
+      padding:24px 32px;
+      text-align:center;
+      box-shadow:0 8px 32px rgba(124,77,255,0.4);
+      max-width:320px;
+    }
+    .popup-box h3 {
+      color:#fff;
+      margin:0 0 12px 0;
+      font-size:1.1em;
+    }
+    .popup-box p {
+      color:#b3e5fc;
+      margin:0 0 16px 0;
+      font-size:0.95em;
+      line-height:1.5;
+    }
+    .popup-box .hint {
+      color:#7c4dff;
+      font-size:0.8em;
+    }
+    /* Game Clear Popup */
+    .clear-overlay {
+      display:none;
+      position:fixed;
+      top:0; left:0; right:0; bottom:0;
+      background:rgba(0,0,0,0.85);
+      z-index:2000;
+      justify-content:center;
+      align-items:center;
+      flex-direction:column;
+    }
+    .clear-overlay.active { display:flex; }
+    .clear-box {
+      background:linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+      border:3px solid #fff;
+      border-radius:20px;
+      padding:40px 60px;
+      text-align:center;
+      box-shadow:0 0 60px rgba(255,215,0,0.8);
+      animation: clearPulse 2s ease-in-out infinite;
+    }
+    @keyframes clearPulse {
+      0%,100%{box-shadow:0 0 60px rgba(255,215,0,0.8)}
+      50%{box-shadow:0 0 100px rgba(255,215,0,1)}
+    }
+    .clear-box h2 {
+      color:#fff;
+      margin:0 0 16px 0;
+      font-size:2.5em;
+      text-shadow:2px 2px 4px rgba(0,0,0,0.5);
+    }
+    .clear-box p {
+      color:#fff;
+      margin:0 0 20px 0;
+      font-size:1.2em;
+      text-shadow:1px 1px 2px rgba(0,0,0,0.5);
+    }
+    .clear-box .hint {
+      color:rgba(255,255,255,0.8);
+      font-size:0.9em;
+    }
+    .confetti {
+      position:fixed;
+      width:10px;height:10px;
+      top:-10px;
+      animation: fall linear forwards;
+    }
+    @keyframes fall {
+      to { top:110vh; transform:rotate(720deg); }
+    }
+    /* Game Title */
+    .game-title {
+      text-align:center;
+      padding:16px 0 8px 0;
+      margin:0;
+    }
+    .game-title h1 {
+      margin:0;
+      font-size:1.8em;
+      font-weight:700;
+      background:linear-gradient(90deg, #7c5cff 0%, #ff4fd8 50%, #43e97b 100%);
+      -webkit-background-clip:text;
+      -webkit-text-fill-color:transparent;
+      background-clip:text;
+      text-shadow:0 0 30px rgba(124,92,255,0.3);
+      letter-spacing:0.05em;
+    }
+
+    /* ===== Android / タッチデバイス向け調整 ===== */
+    /* タップハイライトを無効化し長押しメニューを抑制 */
+    *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+    /* タップターゲット最小サイズ (44px) */
+    button,.pill.btn{min-height:44px;min-width:44px}
+    /* インベントリ・装備グリッドの誤テキスト選択を防止 */
+    .inv,.equipGrid{-webkit-user-select:none;user-select:none}
+    /* iOS SafeArea対応 (ノッチ・ホームバー) */
+    .app{
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body>
+<div class="version">v0.8.5</div>
+
+<!-- Tutorial Popup -->
+<div class="popup-overlay" id="tutorialPopup">
+  <div class="popup-box">
+    <h3>💡 ヒント</h3>
+    <p id="tutorialMessage">ドロップした装備は<br>自動装備されます</p>
+    <span class="hint">クリックで閉じる</span>
+  </div>
+</div>
+
+<!-- Game Clear Popup -->
+<div class="clear-overlay" id="clearPopup">
+  <div class="clear-box">
+    <h2>🎊 GAME CLEAR! 🎊</h2>
+    <p>おめでとうございます！<br>全ステージをクリアしました！</p>
+    <span class="hint">クリックで閉じる</span>
+  </div>
+</div>
+
+<div class="game-title">
+  <h1>⚔️ はじめてのハクスラ ⚔️</h1>
+</div>
+
+<div class="app">
+  <div class="top">
+    <div class="battlebar">
+      <div>
+        <div class="title"><span id="areaName">古き街道</span> <span id="stageText">1-1</span></div>
+      </div>
+      <div class="pill"><span>⏱</span><b id="timeText">0.0s</b><span class="small">経過</span></div>
+      <div class="pill btn" id="speedPill"><span>⏩</span><span>速度</span><b id="speedText">x1</b></div>
+    </div>
+
+    <div class="battle">
+      <div class="arena">
+        <div class="char">
+          <div class="sprite" id="playerSprite"><div class="emoji">🦸</div></div>
+          <div class="nameplate">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div><b>プレイヤー</b> <span class="small">Lv <span id="plv">1</span></span></div>
+              <div class="small">ATK <span id="patk">0</span> / DEF <span id="pdef">0</span></div>
+            </div>
+            <div class="hpbar"><div class="hpfill" id="php"></div></div>
+            <div class="hpmeta"><span>HP</span><span id="phpText">0 / 0</span></div>
+            <div class="expbar"><div class="expfill" id="pexp"></div></div>
+            <div class="hpmeta"><span>EXP</span><span id="pexpText">0 / 100</span></div>
+          </div>
+        </div>
+
+        <div class="char" style="justify-content:flex-end;">
+          <div class="nameplate">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div><b id="ename">獣戦士</b> <span class="small">Lv <span id="elv">1</span></span></div>
+              <div class="small">ATK <span id="eatk">0</span> / DEF <span id="edef">0</span></div>
+            </div>
+            <div class="hpbar"><div class="hpfill" id="ehp"></div></div>
+            <div class="hpmeta"><span>HP</span><span id="enemyHpText">0 / 0</span></div>
+          </div>
+          <div class="sprite" id="enemySprite"><div class="emoji">🐺</div></div>
+        </div>
+      </div>
+      <div class="floaters" id="floaters"></div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="panel">
+      <div class="ph">
+        <div class="h">装備</div>
+        <div class="small">クリックで解除</div>
+      </div>
+      <div class="content">
+        <div class="grid2" id="equipGrid"></div>
+
+        <div style="height:10px"></div>
+        <div class="ph" style="border-radius:12px;border:1px solid rgba(255,255,255,0.08);">
+          <div class="h">ステータス</div>
+          <div class="small">(基礎 + 装備補正)</div>
+        </div>
+        <div class="content" style="padding:10px 12px">
+          <div class="statline"><span>攻撃力 (ATK)</span><b id="statAtk">0</b></div>
+          <div class="statline"><span>防御力 (DEF)</span><b id="statDef">0</b></div>
+          <div class="statline"><span>最大HP</span><b id="statHp">0</b></div>
+          <div class="statline"><span>回避率</span><b id="statEva">0%</b></div>
+          <div class="statline"><span>クリ率</span><b id="statCrit">0%</b></div>
+          <div class="statline"><span>攻撃速度</span><b id="statAspd">0.0/s</b></div>
+          <div class="statline"><span>セット装備効果</span><b id="setBonusText">なし</b></div>
+        </div>
+
+        <div class="ph" style="border-radius:12px;border:1px solid rgba(255,255,255,0.08);">
+          <div class="h">操作</div>
+        </div>
+        <div class="content">
+          <div class="btnrow">
+            <button id="btnStart">▶ 開始</button>
+            <button id="btnPause">⏸ 停止</button>
+            <button id="btnReset">🧹 リセット</button>
+          </div>
+          <div style="height:10px"></div>
+          <label class="toggle"><input type="checkbox" id="autoDiscardCommon" /> Commonを自動破棄</label>
+          <label class="toggle"><input type="checkbox" id="autoEquipBetter" checked /> より強い装備は自動装備</label>
+        </div>
+      </div>
+
+      <div class="footerbar">
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">
+        <div class="h">インベントリ</div>
+        <div class="invtop">
+          <select id="filterRarity">
+            <option value="all">全て</option>
+            <option value="common">Common</option>
+            <option value="rare">Rare</option>
+            <option value="epic">Epic</option>
+          </select>
+          <select id="filterSlot">
+            <option value="all">全スロット</option>
+            <option value="weapon">武器</option>
+            <option value="shield">盾</option>
+            <option value="armor">鎧</option>
+            <option value="ring">指輪</option>
+            <option value="boots">靴</option>
+          </select>
+          <input id="search" type="text" inputmode="search" placeholder="検索（例: DEF）" />
+          <button id="btnDiscardAllCommon">Common一括破棄</button>
+          <button id="btnDiscardAllRare">Rare一括破棄</button>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="small">ラストドロップ: <b id="lastDrop">-</b></div>
+        <div class="inv" id="inv"></div>
+      </div>
+
+      <div class="footerbar">
+        <span>所持: <b id="invCount">0</b> / 60</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+  const fmt = (n) => Math.floor(n).toLocaleString("ja-JP");
+  const pct = (x) => (Math.round(x * 1000) / 10).toFixed(1) + "%";
+
+  // ---------- Game Config ----------
+  const MAX_INV = 60;
+  const MAX_STAGE = 10;
+  const WAVES_PER_STAGE = 5;
+  const DROP_RATE = 0.40;
+  const ENEMY_ASPD = 0.9;
+  const EXP_PER_LV = 50;       // 必要経験値 = lv * EXP_PER_LV
+  const EXP_PER_ENEMY_LV = 10; // 獲得経験値 = enemyLv * EXP_PER_ENEMY_LV
+  const TICK_BASE = 0.05;      // seconds per tick (50ms for smoother attack timing)
+  const RARITIES = {
+    common: { name: "Common", weight: 78, colorClass: "rarity-common", tag: "New" },
+    rare:   { name: "Rare",   weight: 18, colorClass: "rarity-rare",   tag: "Rare" },
+    epic:   { name: "Epic",   weight: 4,  colorClass: "rarity-epic",   tag: "Pow" }
+  };
+  const SLOT_META = {
+    weapon: { label:"武器", icon:"⚔️" },
+    shield: { label:"盾", icon:"🛡️" },
+    armor:  { label:"鎧", icon:"🥋" },
+    ring:   { label:"指輪", icon:"💍" },
+    boots:  { label:"靴", icon:"👢" },
+  };
+  const ITEM_SETS = [
+    {
+      id: "berserker",
+      name: "狂戦士",
+      bonus: {
+        2: { atk: 8 },
+        4: { atk: 20, crit: 0.04 },
+        5: { atk: 30, crit: 0.08, aspd: 0.4 },
+      }
+    },
+    {
+      id: "guardian",
+      name: "守護者",
+      bonus: {
+        2: { def: 6 },
+        4: { def: 15, hp: 60 },
+        5: { def: 22, hp: 120, eva: 0.03 },
+      }
+    },
+    {
+      id: "windrunner",
+      name: "疾風",
+      bonus: {
+        2: { aspd: 0.2 },
+        4: { aspd: 0.45, eva: 0.03 },
+        5: { aspd: 0.7, eva: 0.06, crit: 0.03 },
+      }
+    },
+  ];
+  const AREA_NAMES = [
+    "古き街道",      // Stage 1
+    "霧の森",        // Stage 2
+    "廃坑",          // Stage 3
+    "呪われた沼地",  // Stage 4
+    "荒野の砦",      // Stage 5
+    "凍てつく峡谷",  // Stage 6
+    "炎の洞窟",      // Stage 7
+    "死者の墓所",    // Stage 8
+    "深淵の間",      // Stage 9
+    "魔王の城",      // Stage 10
+  ];
+  const AREA_COLORS = [
+    "radial-gradient(1200px 700px at 60% 20%, #3d2817 0%, #1a1208 45%, #0a0804 100%)",  // 古き街道 - 土色
+    "radial-gradient(1200px 700px at 60% 20%, #1a3d2a 0%, #0d1f15 45%, #040a07 100%)",  // 霧の森 - 深緑
+    "radial-gradient(1200px 700px at 60% 20%, #2a2a2f 0%, #15151a 45%, #08080a 100%)",  // 廃坑 - 灰色
+    "radial-gradient(1200px 700px at 60% 20%, #3d2a4d 0%, #1a1520 45%, #0a080c 100%)",  // 呪われた沼地 - 毒紫
+    "radial-gradient(1200px 700px at 60% 20%, #4d3d2a 0%, #2a2015 45%, #0f0c08 100%)",  // 荒野の砦 - 砂漠
+    "radial-gradient(1200px 700px at 60% 20%, #1a3d5d 0%, #0d1f30 45%, #040a12 100%)",  // 凍てつく峡谷 - 氷青
+    "radial-gradient(1200px 700px at 60% 20%, #5d2a1a 0%, #30150d 45%, #120804 100%)",  // 炎の洞窟 - 炎赤
+    "radial-gradient(1200px 700px at 60% 20%, #2d1a3d 0%, #180d20 45%, #08040a 100%)",  // 死者の墓所 - 暗紫
+    "radial-gradient(1200px 700px at 60% 20%, #1a1a2d 0%, #0a0a15 45%, #030308 100%)",  // 深淵の間 - 深黒
+    "radial-gradient(1200px 700px at 60% 20%, #4d1a1a 0%, #280d0d 45%, #100404 100%)",  // 魔王の城 - 深紅
+  ];
+
+  // ---------- State ----------
+  const state = {
+    running: false,
+    speed: 1,
+    t: 0,
+    stage: 1,
+    wave: 1,
+    player: {
+      lv: 1,
+      exp: 0,
+      expToNext: 50, // 次のレベルに必要な経験値
+      base: { atk: 4, def: 1, hp: 60, eva: 0.02, crit: 0.05, aspd: 1.1 }, // aspd = attacks/sec
+      hp: 60,
+      equip: { weapon:null, shield:null, armor:null, ring:null, boots:null },
+    },
+    enemy: null,
+    playerAtkTimer: 0,
+    enemyAtkTimer: 0,
+    inv: [],
+    lastDrop: "-",
+    flags: { autoDiscardCommon:false, autoEquipBetter:true, firstKill:true, firstLevelUp:true, firstDeath:true },
+  };
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const dom = {
+    areaName: $("areaName"),
+    stageText: $("stageText"),
+    timeText: $("timeText"),
+    speedText: $("speedText"),
+    ename: $("ename"),
+    elv: $("elv"),
+    eatk: $("eatk"),
+    edef: $("edef"),
+    enemySprite: $("enemySprite"),
+    playerSprite: $("playerSprite"),
+    php: $("php"),
+    ehp: $("ehp"),
+    pexp: $("pexp"),
+    phpText: $("phpText"),
+    pexpText: $("pexpText"),
+    enemyHpText: $("enemyHpText"),
+    plv: $("plv"),
+    patk: $("patk"),
+    pdef: $("pdef"),
+    inv: $("inv"),
+    invCount: $("invCount"),
+    lastDrop: $("lastDrop"),
+    equipGrid: $("equipGrid"),
+    floaters: $("floaters"),
+    statAtk: $("statAtk"),
+    statDef: $("statDef"),
+    statHp: $("statHp"),
+    statEva: $("statEva"),
+    statCrit: $("statCrit"),
+    statAspd: $("statAspd"),
+    setBonusText: $("setBonusText"),
+    filterRarity: $("filterRarity"),
+    filterSlot: $("filterSlot"),
+    search: $("search"),
+    autoDiscardCommon: $("autoDiscardCommon"),
+    autoEquipBetter: $("autoEquipBetter"),
+    btnStart: $("btnStart"),
+    btnPause: $("btnPause"),
+    btnReset: $("btnReset"),
+    speedPill: $("speedPill"),
+    btnDiscardAllCommon: $("btnDiscardAllCommon"),
+    btnDiscardAllRare: $("btnDiscardAllRare"),
+    tutorialPopup: $("tutorialPopup"),
+    tutorialMessage: $("tutorialMessage"),
+    clearPopup: $("clearPopup"),
+  };
+
+  // ---------- Core Calculations ----------
+  function calcSetBonus(){
+    const counts = {};
+    for (const k of Object.keys(state.player.equip)){
+      const it = state.player.equip[k];
+      if (!it || !it.setId) continue;
+      counts[it.setId] = (counts[it.setId] || 0) + 1;
+    }
+
+    const total = { atk:0, def:0, hp:0, eva:0, crit:0, aspd:0 };
+    const active = [];
+
+    for (const set of ITEM_SETS){
+      const count = counts[set.id] || 0;
+      if (count < 2) continue;
+
+      let tier = 0;
+      if (count >= 5) tier = 5;
+      else if (count >= 4) tier = 4;
+      else if (count >= 2) tier = 2;
+
+      const bonus = set.bonus[tier];
+      if (!bonus) continue;
+      total.atk += bonus.atk || 0;
+      total.def += bonus.def || 0;
+      total.hp += bonus.hp || 0;
+      total.eva += bonus.eva || 0;
+      total.crit += bonus.crit || 0;
+      total.aspd += bonus.aspd || 0;
+      active.push({ name:set.name, count, tier, bonus });
+    }
+    return { total, active };
+  }
+
+  function calcStats(){
+    const p = state.player;
+    const s = { ...p.base };
+    for (const k of Object.keys(p.equip)){
+      const it = p.equip[k];
+      if (!it) continue;
+      s.atk += it.stats.atk || 0;
+      s.def += it.stats.def || 0;
+      s.hp  += it.stats.hp  || 0;
+      s.eva += it.stats.eva || 0;
+      s.crit+= it.stats.crit|| 0;
+      s.aspd+= it.stats.aspd|| 0;
+    }
+
+    const setBonus = calcSetBonus();
+    s.atk += setBonus.total.atk;
+    s.def += setBonus.total.def;
+    s.hp += setBonus.total.hp;
+    s.eva += setBonus.total.eva;
+    s.crit += setBonus.total.crit;
+    s.aspd += setBonus.total.aspd;
+    s.setBonus = setBonus;
+
+    // bounds
+    s.eva  = clamp(s.eva, 0, 0.45);
+    s.crit = clamp(s.crit,0, 0.60);
+    s.aspd = clamp(s.aspd,0.3, 6.0);
+    return s;
+  }
+
+  function effectiveHP(stats){
+    // Simple EHP: HP / (1 - mitigation) with mitigation = def/(def+50)
+    const mit = stats.def / (stats.def + 50);
+    return stats.hp / (1 - mit);
+  }
+
+  // ---------- Tutorial Popup ----------
+  function showTutorialPopup(message){
+    dom.tutorialMessage.innerHTML = message;
+    dom.tutorialPopup.classList.add("active");
+  }
+
+  function highlightSlot(slotName){
+    const slotEl = dom.equipGrid.querySelector(`[data-slot="${slotName}"]`);
+    if (slotEl) slotEl.classList.add("highlight");
+  }
+
+  function clearHighlight(){
+    const highlighted = dom.equipGrid.querySelectorAll(".highlight");
+    highlighted.forEach(el => el.classList.remove("highlight"));
+  }
+
+  function showGameClear(){
+    dom.clearPopup.classList.add("active");
+    // 紙吹雪エフェクト
+    const colors = ["#ffd700", "#ff6b6b", "#4ecdc4", "#45b7d1", "#96ceb4", "#ff4fd8", "#7c5cff"];
+    for (let i = 0; i < 100; i++) {
+      setTimeout(() => {
+        const confetti = document.createElement("div");
+        confetti.className = "confetti";
+        confetti.style.left = Math.random() * 100 + "vw";
+        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.animationDuration = (2 + Math.random() * 3) + "s";
+        confetti.style.borderRadius = Math.random() > 0.5 ? "50%" : "0";
+        document.body.appendChild(confetti);
+        setTimeout(() => confetti.remove(), 5000);
+      }, i * 50);
+    }
+  }
+
+  // ---------- Experience System ----------
+  function gainExp(amount){
+    const p = state.player;
+    p.exp += amount;
+    
+    // レベルアップチェック
+    while (p.exp >= p.expToNext){
+      p.exp -= p.expToNext;
+      p.lv += 1;
+      
+      // 次のレベルに必要な経験値を増加（レベル×50）
+      p.expToNext = p.lv * EXP_PER_LV;
+      
+      // 基礎ステータス上昇
+      p.base.atk += 2;
+      p.base.def += 1;
+      p.base.hp += 10;
+      
+      // レベルアップ時にHP全回復
+      p.hp = calcStats().hp;
+      
+      spawnFloater(`⬆️ LEVEL UP! Lv${p.lv}`, 50, 25, true, true);
+      
+      // 初回レベルアップ時にチュートリアルポップアップを表示
+      if (state.flags.firstLevelUp) {
+        state.flags.firstLevelUp = false;
+        setTimeout(() => {
+          showTutorialPopup("レベルアップすると<br>HPが全回復します");
+        }, 800);
+      }
+    }
+  }
+
+  function calcExpGain(enemyLv){
+    // 敵レベル × 10 の経験値を獲得
+    return Math.floor(enemyLv * EXP_PER_ENEMY_LV);
+  }
+
+  // ---------- Enemy ----------
+  const ENEMIES = [
+    { name: "獣戦士", icon: "🐗" },
+    { name: "盗賊", icon: "🥷" },
+    { name: "狼", icon: "🐺" },
+    { name: "鋼鉄の番人", icon: "🤖" },
+    { name: "エイリアン", icon: "👾" },
+    { name: "骨の騎士", icon: "💀" },
+  ];
+
+  // ボスデータ
+  const BOSSES = {
+    "5-5": { name: "ドラゴン", icon: "🐉", hpMult: 5, atkMult: 1.2, defMult: 1.2 },
+    "10-5": { name: "暗黒帝", icon: "🦹", hpMult: 7, atkMult: 1.1, defMult: 1.1 },
+  };
+
+  function makeEnemy(){
+    const lv = Math.max(1, Math.floor(state.stage * 0.8 + state.wave * 0.6));
+    
+    // ボス判定
+    const bossKey = `${state.stage}-${state.wave}`;
+    const isBoss = BOSSES[bossKey];
+    
+    let enemyData;
+    let hpMult = 1;
+    let atkMult = 1;
+    let defMult = 1;
+    
+    if (isBoss) {
+      enemyData = isBoss;
+      hpMult = isBoss.hpMult;
+      atkMult = isBoss.atkMult;
+      defMult = isBoss.defMult;
+    } else {
+      enemyData = pick(ENEMIES);
+    }
+    
+    const hp = Math.floor((5 + lv*18 + state.stage*10) * hpMult);
+    const atk = Math.floor((0 + lv*3.2 + state.stage*1.4) * atkMult);
+    const def = Math.floor((0 + lv*1.1 + state.stage*0.7) * defMult);
+    const threat = isBoss ? "BOSS" : ((lv <= 6) ? "低" : (lv <= 14 ? "中" : "高"));
+    return { name: enemyData.name, icon: enemyData.icon, lv, maxHp: hp, hp, atk, def, threat, isBoss: !!isBoss };
+  }
+
+  function nextEnemy(){
+    state.enemy = makeEnemy();
+    state.enemyAtkTimer = 1 / ENEMY_ASPD;
+    
+    // ボス登場エフェクト
+    if (state.enemy.isBoss) {
+      setTimeout(() => {
+        spawnFloater(`⚠️ BOSS登場！`, 50, 20, false, true);
+        spawnFloater(`${state.enemy.icon} ${state.enemy.name}`, 50, 35, false, true);
+      }, 100);
+    }
+  }
+
+  // ---------- Loot ----------
+  function rollRarity(){
+    const total = Object.values(RARITIES).reduce((a,r)=>a+r.weight,0);
+    let x = Math.random() * total;
+    for (const [k, r] of Object.entries(RARITIES)){
+      x -= r.weight;
+      if (x <= 0) return k;
+    }
+    return "common";
+  }
+
+  function genItem(enemyLv = null, forceSlot = null){
+    const slot = forceSlot || pick(Object.keys(SLOT_META));
+    const rarity = rollRarity();
+    // 引数で渡されたレベルを優先、なければ敵のレベル、それもなければ計算
+    const lv = enemyLv ?? (state.enemy ? state.enemy.lv : Math.max(1, Math.floor(state.stage * 0.8 + state.wave * 0.6)));
+    const budgetBase = 6 + lv*2.2;
+    const mult = rarity === "common" ? 1 : (rarity === "rare" ? 1.6 : 2.25);
+    const budget = budgetBase * mult;
+
+    const stats = {};
+    const pools = {
+      weapon: ["atk","crit","aspd"],
+      shield: ["def","hp","eva"],
+      armor:  ["def","hp"],
+      ring:   ["crit","eva","atk"],
+      boots:  ["eva","aspd","hp"]
+    };
+    const keys = pools[slot];
+
+    // ステータス数: common=1, rare=2, epic=3
+    const n = rarity === "common" ? 1 : (rarity === "rare" ? 2 : 3);
+    const chosen = [];
+    
+    // 各スロットの1つ目のステータスを固定
+    const primaryStats = {
+      weapon: "atk",
+      shield: "def",
+      armor:  "hp",
+      ring:   "crit",
+      boots:  "aspd"
+    };
+    chosen.push(primaryStats[slot]);
+    
+    while (chosen.length < n){
+      const k = pick(keys);
+      if (!chosen.includes(k)) chosen.push(k);
+    }
+
+    // ステータス付与関数
+    const addStat = (k, amount) => {
+      const variance = rnd(0.8, 1.2);
+      if (k === "atk")  stats.atk  = (stats.atk||0)  + Math.max(1, Math.floor(amount * variance));
+      if (k === "def")  stats.def  = (stats.def||0)  + Math.max(1, Math.floor(amount * 0.8 * variance));
+      if (k === "hp")   stats.hp   = (stats.hp||0)   + Math.max(4, Math.floor(amount * 3.5 * variance));
+      if (k === "eva")  stats.eva  = (stats.eva||0)  + Math.max(0.005, (amount/200) * variance);
+      if (k === "crit") stats.crit = (stats.crit||0) + Math.max(0.006, (amount/190) * variance);
+      if (k === "aspd") stats.aspd = (stats.aspd||0) + Math.max(0.05, (amount/120) * variance);
+    };
+
+    // 1つ目のステータスはbudget全体を使用
+    addStat(chosen[0], budget);
+    
+    // 2つ目以降はボーナスとして追加（budgetの50%）
+    const bonusBudget = budgetBase * 0.5;
+    for (let i = 1; i < chosen.length; i++){
+      addStat(chosen[i], bonusBudget);
+    }
+
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + String(Math.random());
+
+    const set = pick(ITEM_SETS);
+    const name = (() => {
+      const pre = rarity==="common" ? "木製" : (rarity==="rare" ? "鍛造" : "神秘");
+      const mid = slot==="weapon" ? "の剣" : slot==="shield" ? "の盾" : slot==="armor" ? "の鎧" : slot==="ring" ? "の指輪" : "の靴";
+      return `${set.name}${pre}${mid}`;
+    })();
+
+    return {
+      id, slot, rarity, lv, name, stats, isNew:true,
+      setId: set.id,
+      setName: set.name,
+      createdAt: performance.now()
+    };
+  }
+
+  function itemScore(it){
+    // rough heuristic to compare items across same slot
+    const s = it.stats;
+    return (s.atk||0)*2.4 + (s.def||0)*1.8 + (s.hp||0)*0.08 + (s.eva||0)*120 + (s.crit||0)*130 + (s.aspd||0)*35 + it.lv*0.6;
+  }
+
+  function tryAutoEquip(it){
+    if (!state.flags.autoEquipBetter) return false;
+    const cur = state.player.equip[it.slot];
+    if (!cur) { equipItem(it.id); return true; }
+    if (itemScore(it) > itemScore(cur) * 1.03) { // 3% better
+      equipItem(it.id);
+      return true;
+    }
+    return false;
+  }
+
+  function addToInv(it){
+    if (state.inv.length >= MAX_INV){
+      // if full, discard the worst common automatically
+      const commons = state.inv.filter(x=>x.rarity==="common");
+      if (commons.length){
+        commons.sort((a,b)=>itemScore(a)-itemScore(b));
+        discardItem(commons[0].id, true);
+      } else {
+        // no commons to discard: discard this drop
+        state.lastDrop = `${it.name} (満杯で破棄)`;
+        return;
+      }
+    }
+
+    if (state.flags.autoDiscardCommon && it.rarity==="common"){
+      state.lastDrop = `${it.name} (自動破棄)`;
+      return;
+    }
+
+    // 自動装備を先に試みる（インベントリに追加する前に）
+    let equipped = false;
+    if (state.flags.autoEquipBetter) {
+      const cur = state.player.equip[it.slot];
+      if (!cur || itemScore(it) > itemScore(cur) * 1.03) {
+        // 直接装備する（インベントリを経由しない）
+        if (cur) {
+          cur.isNew = false;
+          state.inv.unshift(cur); // 古い装備をインベントリに
+        }
+        state.player.equip[it.slot] = it;
+        it.isNew = false;
+        const st = calcStats();
+        state.player.hp = clamp(state.player.hp + Math.floor(st.hp*0.15), 0, st.hp);
+        equipped = true;
+      }
+    }
+    
+    state.lastDrop = `${it.name} / ${RARITIES[it.rarity].name} / Lv${it.lv}`;
+    
+    // 自動装備されなかった場合はインベントリに追加
+    if (!equipped) {
+      state.inv.unshift(it);
+    }
+    
+    // 常にUIを更新
+    renderAll();
+  }
+
+  // ---------- Combat Loop ----------
+  function spawnFloater(text, xPct, yPct, good=false, big=false){
+    const el = document.createElement("div");
+    el.className = big ? "floater big" : "floater";
+    el.textContent = text;
+    el.style.left = xPct + "%";
+    el.style.top = yPct + "%";
+    el.style.color = good ? "var(--good)" : "var(--bad)";
+    dom.floaters.appendChild(el);
+    setTimeout(()=>el.remove(), big ? 1900 : 950);
+  }
+
+  function step(dt){
+    const p = state.player;
+    const e = state.enemy;
+    const st = calcStats();
+
+    // Player attack timer
+    state.playerAtkTimer -= dt;
+    if (state.playerAtkTimer <= 0){
+      // Reset timer based on attack speed (aspd = attacks per second)
+      state.playerAtkTimer = 1 / st.aspd;
+      
+      // Calculate damage
+      const isCrit = Math.random() < st.crit;
+      const baseDmg = st.atk * (isCrit ? 1.75 : 1);
+      const eMit = e.def / (e.def + 45);
+      const pDmg = Math.floor(baseDmg * (1 - eMit));
+      
+      e.hp -= pDmg;
+      
+      // Show damage popup
+      if (isCrit) {
+        spawnFloater(`💥${pDmg} クリティカル!`, rnd(60, 70), rnd(28, 38), true, true);
+      } else {
+        spawnFloater(`${pDmg}`, rnd(65, 75), rnd(32, 42), true);
+      }
+    }
+
+    // Enemy attack timer (fixed 0.9 attacks per second)
+    const enemyAspd = ENEMY_ASPD;
+    state.enemyAtkTimer -= dt;
+    if (state.enemyAtkTimer <= 0){
+      state.enemyAtkTimer = 1 / enemyAspd;
+      
+      // Check evasion
+      if (Math.random() < st.eva){
+        spawnFloater("MISS", rnd(25, 35), rnd(38, 48), true);
+      } else {
+        // Calculate damage
+        const pMit = st.def / (st.def + 55);
+        const eDmg = Math.floor(e.atk * (1 - pMit));
+        p.hp -= eDmg;
+        
+        // Show damage popup
+        spawnFloater(`${eDmg}`, rnd(25, 35), rnd(38, 48), false);
+      }
+    }
+
+    // Clamp HP
+    const maxHp = st.hp;
+    p.hp = clamp(p.hp, 0, maxHp);
+
+    // Death checks
+    if (e.hp <= 0){
+      // 倒した敵のレベルを保存（アイテム生成用）
+      const defeatedEnemyLv = e.lv;
+      
+      // Enemy death effect
+      dom.enemySprite.classList.add("enemy-death");
+      setTimeout(() => dom.enemySprite.classList.remove("enemy-death"), 400);
+      
+      // 経験値獲得
+      const expGained = calcExpGain(defeatedEnemyLv);
+      gainExp(expGained);
+      spawnFloater(`+${expGained} EXP`, 30, 45, true);
+      
+      // drop chance (初回は100%武器、以降は固定40%)
+      if (state.flags.firstKill) {
+        addToInv(genItem(defeatedEnemyLv, "weapon"));
+        state.flags.firstKill = false;
+        // チュートリアルポップアップを表示 + 武器枠ハイライト
+        setTimeout(() => {
+          showTutorialPopup("ドロップした装備は<br>自動装備されます");
+          highlightSlot("weapon");
+        }, 500);
+      } else if (Math.random() < DROP_RATE) {
+        addToInv(genItem(defeatedEnemyLv));
+      }
+
+      if (state.stage >= MAX_STAGE && state.wave >= WAVES_PER_STAGE) {
+        // ゲームクリア！ Wave進行せず、敵もそのまま（HP0で固定）
+        state.running = false;
+        state.enemy.hp = 0;
+        showGameClear();
+      } else {
+        state.wave += 1;
+        if (state.wave > WAVES_PER_STAGE){
+          state.stage += 1;
+          state.wave = 1;
+          state.player.hp = calcStats().hp; // HP全回復
+          spawnFloater("🎉 STAGE UP!", 50, 25, true, true);
+        }
+        nextEnemy();
+      }
+    }
+
+    if (p.hp <= 0){
+      // Player death effect
+      dom.playerSprite.classList.add("enemy-death");
+      setTimeout(() => dom.playerSprite.classList.remove("enemy-death"), 400);
+      
+      // Enemy reset effect (敵も入れ替わるエフェクト)
+      dom.enemySprite.classList.add("enemy-death");
+      setTimeout(() => dom.enemySprite.classList.remove("enemy-death"), 400);
+      
+      // soft reset: revive, wave resets to 1
+      p.hp = calcStats().hp;
+      state.wave = 1;
+      console.log("Player died! Wave reset to:", state.wave, "Stage:", state.stage);
+      nextEnemy();
+      spawnFloater("💀 DEAD", 40, 50, false, true);
+      
+      // 初回死亡時にチュートリアルポップアップを表示
+      if (state.flags.firstDeath) {
+        state.flags.firstDeath = false;
+        setTimeout(() => {
+          showTutorialPopup("プレイヤーが死亡すると<br>Wave1に戻ります");
+        }, 600);
+      }
+    }
+
+    // Render derived
+    renderHUD(st);
+  }
+
+  // ---------- Inventory actions ----------
+  function equipItem(id){
+    const idx = state.inv.findIndex(x=>x.id===id);
+    if (idx < 0) return;
+    const it = state.inv[idx];
+    const slot = it.slot;
+
+    // move current equip back to inv
+    const cur = state.player.equip[slot];
+    if (cur) {
+      cur.isNew = false;
+      state.inv.push(cur);
+    }
+
+    // equip
+    state.player.equip[slot] = it;
+    state.inv.splice(idx,1);
+    it.isNew = false;
+
+    // heal to new max
+    const st = calcStats();
+    state.player.hp = clamp(state.player.hp + Math.floor(st.hp*0.15), 0, st.hp);
+
+    renderAll();
+  }
+
+  function unequip(slot){
+    const cur = state.player.equip[slot];
+    if (!cur) return;
+    if (state.inv.length >= MAX_INV) return; // ignore if full
+    state.player.equip[slot] = null;
+    cur.isNew = false;
+    state.inv.unshift(cur);
+    renderAll();
+  }
+
+  function discardItem(id, silent=false){
+    const idx = state.inv.findIndex(x=>x.id===id);
+    if (idx < 0) return;
+    state.inv.splice(idx,1);
+    if (!silent) {
+      spawnFloater("破棄", 52, 62, false);
+      renderAll();
+    }
+  }
+
+  function discardAllByRarity(rarity){
+    const before = state.inv.length;
+    state.inv = state.inv.filter(it => it.rarity !== rarity);
+    const discarded = before - state.inv.length;
+    if (discarded > 0) {
+      spawnFloater(`${discarded}個破棄`, 55, 62, false);
+      renderAll();
+    }
+  }
+
+  // ---------- Rendering ----------
+  function renderHUD(st){
+    const areaIndex = Math.min(state.stage - 1, AREA_NAMES.length - 1);
+    dom.areaName.textContent = AREA_NAMES[areaIndex];
+    document.body.style.background = AREA_COLORS[areaIndex];
+    dom.stageText.textContent = `${state.stage}-${state.wave}`;
+    dom.timeText.textContent = `${state.t.toFixed(1)}s`;
+
+    dom.plv.textContent = state.player.lv;
+    dom.patk.textContent = Math.floor(st.atk);
+    dom.pdef.textContent = Math.floor(st.def);
+
+    const maxHp = st.hp;
+    dom.phpText.textContent = `${Math.floor(state.player.hp)} / ${Math.floor(maxHp)}`;
+    dom.php.style.width = `${(state.player.hp / maxHp)*100}%`;
+    
+    // 経験値バー表示
+    const expPct = (state.player.exp / state.player.expToNext) * 100;
+    dom.pexpText.textContent = `${state.player.exp} / ${state.player.expToNext}`;
+    dom.pexp.style.width = `${expPct}%`;
+
+    dom.ename.textContent = state.enemy?.name ?? "???";
+    dom.ename.style.color = state.enemy?.isBoss ? "#ffd700" : "";
+    dom.ename.style.textShadow = state.enemy?.isBoss ? "0 0 10px #ffd700" : "";
+    dom.elv.textContent = state.enemy?.lv ?? 1;
+    dom.enemySprite.querySelector(".emoji").textContent = state.enemy?.icon ?? "🐺";
+    dom.eatk.textContent = state.enemy.atk;
+    dom.edef.textContent = state.enemy.def;
+
+    dom.enemyHpText.textContent = `${Math.max(0,Math.floor(state.enemy.hp))} / ${Math.floor(state.enemy.maxHp)}`;
+    dom.ehp.style.width = `${clamp(state.enemy.hp / state.enemy.maxHp, 0, 1)*100}%`;
+
+    // 合計値(基礎+装備補正) の形式で表示
+    const base = state.player.base;
+    const equipAtk = st.atk - base.atk;
+    const equipDef = st.def - base.def;
+    const equipHp = st.hp - base.hp;
+    const equipEva = st.eva - base.eva;
+    const equipCrit = st.crit - base.crit;
+    const equipAspd = st.aspd - base.aspd;
+    
+    dom.statAtk.innerHTML = `<span class="stat-total">${Math.floor(st.atk)}</span> <span class="stat-detail">(${Math.floor(base.atk)}+${Math.floor(equipAtk)})</span>`;
+    dom.statDef.innerHTML = `<span class="stat-total">${Math.floor(st.def)}</span> <span class="stat-detail">(${Math.floor(base.def)}+${Math.floor(equipDef)})</span>`;
+    dom.statHp.innerHTML = `<span class="stat-total">${Math.floor(st.hp)}</span> <span class="stat-detail">(${Math.floor(base.hp)}+${Math.floor(equipHp)})</span>`;
+    dom.statEva.innerHTML = `<span class="stat-total">${pct(st.eva)}</span> <span class="stat-detail">(${(base.eva*100).toFixed(1)}+${(equipEva*100).toFixed(1)})</span>`;
+    dom.statCrit.innerHTML = `<span class="stat-total">${pct(st.crit)}</span> <span class="stat-detail">(${(base.crit*100).toFixed(1)}+${(equipCrit*100).toFixed(1)})</span>`;
+    dom.statAspd.innerHTML = `<span class="stat-total">${st.aspd.toFixed(1)}/s</span> <span class="stat-detail">(${base.aspd.toFixed(1)}+${equipAspd.toFixed(1)})</span>`;
+
+    if (st.setBonus.active.length){
+      const activeText = st.setBonus.active.map(set => `${set.name} ${set.count}部位(T${set.tier})`).join(" / ");
+      dom.setBonusText.textContent = activeText;
+      dom.setBonusText.style.color = "#43e97b";
+    } else {
+      dom.setBonusText.textContent = "なし";
+      dom.setBonusText.style.color = "";
+    }
+
+    dom.invCount.textContent = state.inv.length;
+    dom.lastDrop.textContent = state.lastDrop;
+  }
+
+  function renderEquip(){
+    dom.equipGrid.innerHTML = "";
+    for (const slot of Object.keys(SLOT_META)){
+      const meta = SLOT_META[slot];
+      const it = state.player.equip[slot];
+      const el = document.createElement("div");
+      el.className = it ? `slot rarity-${it.rarity}` : "slot";
+      el.dataset.slot = slot;
+      el.title = "クリックで解除";
+      el.addEventListener("click", () => unequip(slot));
+      el.innerHTML = `
+        <div class="ico">${meta.icon}</div>
+        <div class="meta">
+          <div class="k">${meta.label}</div>
+          <div class="v">${it ? `<b>${it.name}</b> <span class="small">Lv${it.lv} (${RARITIES[it.rarity].name})</span>` : `<span class="small">未装備</span>`}</div>
+          <div class="small">${it ? `${itemAffText(it)} / ${it.setName}セット` : ""}</div>
+        </div>
+      `;
+      dom.equipGrid.appendChild(el);
+    }
+  }
+
+  function itemAffText(it){
+    const s = it.stats;
+    const parts = [];
+    if (s.atk)  parts.push(`ATK +${Math.floor(s.atk)}`);
+    if (s.def)  parts.push(`DEF +${Math.floor(s.def)}`);
+    if (s.hp)   parts.push(`HP +${Math.floor(s.hp)}`);
+    if (s.eva)  parts.push(`回避 +${pct(s.eva)}`);
+    if (s.crit) parts.push(`クリ +${pct(s.crit)}`);
+    if (s.aspd) parts.push(`速度 +${s.aspd.toFixed(1)}/s`);
+    return parts.join(" / ");
+  }
+
+  function renderInv(){
+    const fr = dom.filterRarity.value;
+    const fs = dom.filterSlot.value;
+    const q = dom.search.value.trim().toLowerCase();
+
+    const list = state.inv.filter(it => {
+      if (fr !== "all" && it.rarity !== fr) return false;
+      if (fs !== "all" && it.slot !== fs) return false;
+      if (q){
+        const hay = (it.name + " " + itemAffText(it)).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    dom.inv.innerHTML = "";
+    for (const it of list){
+      const div = document.createElement("div");
+      div.className = `item ${RARITIES[it.rarity].colorClass} rarity-${it.rarity}`;
+      const badge = SLOT_META[it.slot].icon;
+
+      const tagClass = it.rarity === "common" ? "new" : (it.rarity === "rare" ? "rare" : "epic");
+      const tagText  = it.isNew ? (it.rarity==="common" ? "New" : (it.rarity==="rare" ? "Rare" : "Pow")) : RARITIES[it.rarity].name;
+
+      div.innerHTML = `
+        <div class="tag ${tagClass}">${tagText}</div>
+        <div class="left">
+          <div class="badge">${badge}</div>
+        </div>
+        <div class="right">
+          <div class="name">${it.name} <span class="small">Lv${it.lv}</span></div>
+          <div class="sub">
+            <span>${SLOT_META[it.slot].label}</span>
+            <span>${RARITIES[it.rarity].name}</span>
+            <span>${it.setName}セット</span>
+          </div>
+          <div class="aff">${itemAffText(it)}</div>
+          <div class="actions">
+            <button data-equip="${it.id}">装備</button>
+            <button data-discard="${it.id}">破棄</button>
+          </div>
+        </div>
+      `;
+      dom.inv.appendChild(div);
+    }
+
+    // bind buttons
+    dom.inv.querySelectorAll("button[data-equip]").forEach(btn=>{
+      btn.addEventListener("click", (e)=>{ e.stopPropagation(); equipItem(btn.dataset.equip); });
+    });
+    dom.inv.querySelectorAll("button[data-discard]").forEach(btn=>{
+      btn.addEventListener("click", (e)=>{ e.stopPropagation(); discardItem(btn.dataset.discard); });
+    });
+  }
+
+  function renderAll(){
+    const st = calcStats();
+    renderEquip();
+    renderInv();
+    renderHUD(st);
+  }
+
+  // ---------- Loop control ----------
+  let acc = 0;
+  let last = performance.now();
+  const MAX_STEPS_PER_FRAME = 20; // フリーズ防止: 1フレームあたり最大20ステップ
+
+  function loop(now){
+    let dtReal = (now - last) / 1000;
+    last = now;
+    
+    // タブ復帰時などの大きなdtを制限（最大0.5秒）
+    dtReal = Math.min(dtReal, 0.5);
+
+    if (state.running){
+      state.t += dtReal * state.speed;
+      acc += dtReal * state.speed;
+
+      const tick = TICK_BASE;
+      let steps = 0;
+      while (acc >= tick && steps < MAX_STEPS_PER_FRAME){
+        acc -= tick;
+        step(tick);
+        steps++;
+      }
+      
+      // 溜まりすぎたaccをリセット（フリーズ防止）
+      if (acc > tick * MAX_STEPS_PER_FRAME) {
+        acc = 0;
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- UI Events ----------
+  dom.btnStart.addEventListener("click", ()=>{ state.running = true; });
+  dom.btnPause.addEventListener("click", ()=>{ state.running = false; });
+  dom.speedPill.addEventListener("click", ()=>{
+    state.speed = (state.speed === 1) ? 2 : (state.speed === 2 ? 4 : 1);
+    dom.speedText.textContent = `x${state.speed}`;
+  });
+  dom.btnReset.addEventListener("click", ()=>{
+    localStorage.removeItem("idle_loot_mvp_v4");
+    location.reload();
+  });
+
+  dom.autoDiscardCommon.addEventListener("change", ()=>{ state.flags.autoDiscardCommon = dom.autoDiscardCommon.checked; save(); });
+  dom.autoEquipBetter.addEventListener("change", ()=>{ state.flags.autoEquipBetter = dom.autoEquipBetter.checked; save(); });
+
+  dom.filterRarity.addEventListener("change", renderInv);
+  dom.filterSlot.addEventListener("change", renderInv);
+  dom.search.addEventListener("input", renderInv);
+  dom.btnDiscardAllCommon.addEventListener("click", () => discardAllByRarity("common"));
+  dom.btnDiscardAllRare.addEventListener("click", () => discardAllByRarity("rare"));
+
+  // Tutorial popup close on click
+  dom.tutorialPopup.addEventListener("click", () => {
+    dom.tutorialPopup.classList.remove("active");
+    clearHighlight();
+  });
+
+  dom.clearPopup.addEventListener("click", () => {
+    dom.clearPopup.classList.remove("active");
+  });
+
+  function ensureItemSetInfo(it){
+    if (!it) return it;
+    if (it.setId && it.setName) return it;
+    const fallback = ITEM_SETS[Math.floor(Math.random() * ITEM_SETS.length)];
+    return { ...it, setId: fallback.id, setName: fallback.name };
+  }
+
+  function normalizeItemCollections(){
+    for (const slot of Object.keys(state.player.equip)){
+      state.player.equip[slot] = ensureItemSetInfo(state.player.equip[slot]);
+    }
+    state.inv = state.inv.map(ensureItemSetInfo);
+  }
+
+  // ---------- Save/Load ----------
+  // Capacitor Preferences を優先し、利用不可の場合は localStorage にフォールバック
+  const SAVE_KEY = "idle_loot_mvp_v4";
+
+  function _buildPayload(){
+    return {
+      running:false, speed:1, t:state.t, stage:state.stage, wave:state.wave,
+      player:{
+        lv:state.player.lv,
+        exp:state.player.exp,
+        expToNext:state.player.expToNext,
+        base:state.player.base,
+        hp:state.player.hp,
+        equip:state.player.equip,
+      },
+      inv:state.inv,
+      flags:state.flags,
+      lastDrop:state.lastDrop,
+      enemy:state.enemy,
+      playerAtkTimer:state.playerAtkTimer,
+      enemyAtkTimer:state.enemyAtkTimer
+    };
+  }
+
+  async function save(){
+    const json = JSON.stringify(_buildPayload());
+    try{
+      // Capacitor Preferences (Android SharedPreferences) を優先
+      if (window.Capacitor?.Plugins?.Preferences){
+        await window.Capacitor.Plugins.Preferences.set({ key: SAVE_KEY, value: json });
+      } else {
+        localStorage.setItem(SAVE_KEY, json);
+      }
+    }catch{}
+  }
+
+  async function load(){
+    try{
+      let raw = null;
+      if (window.Capacitor?.Plugins?.Preferences){
+        const result = await window.Capacitor.Plugins.Preferences.get({ key: SAVE_KEY });
+        raw = result?.value ?? null;
+        // CapacitorにデータがなければlocalStorageからマイグレーション
+        if (!raw){
+          raw = localStorage.getItem(SAVE_KEY);
+          if (raw) await window.Capacitor.Plugins.Preferences.set({ key: SAVE_KEY, value: raw });
+        }
+      } else {
+        raw = localStorage.getItem(SAVE_KEY);
+      }
+      if (!raw) return false;
+      const p = JSON.parse(raw);
+      state.t = p.t ?? 0;
+      state.stage = p.stage ?? 1;
+      state.wave = p.wave ?? 1;
+      state.player.lv = p.player?.lv ?? 1;
+      state.player.exp = p.player?.exp ?? 0;
+      state.player.expToNext = p.player?.expToNext ?? 100;
+      state.player.base = p.player?.base ?? state.player.base;
+      state.player.hp = p.player?.hp ?? calcStats().hp;
+      state.player.equip = p.player?.equip ?? state.player.equip;
+      state.inv = Array.isArray(p.inv) ? p.inv : [];
+      state.flags = p.flags ?? state.flags;
+      state.lastDrop = p.lastDrop ?? "-";
+      state.enemy = p.enemy ?? makeEnemy();
+      // 古いセーブデータにiconがない場合のフォールバック
+      if (state.enemy && !state.enemy.icon) {
+        state.enemy.icon = "🐺";
+      }
+      state.playerAtkTimer = p.playerAtkTimer ?? 0;
+      state.enemyAtkTimer = p.enemyAtkTimer ?? (1 / ENEMY_ASPD);
+
+      dom.autoDiscardCommon.checked = !!state.flags.autoDiscardCommon;
+      dom.autoEquipBetter.checked = !!state.flags.autoEquipBetter;
+      normalizeItemCollections();
+      return true;
+    }catch{
+      return false;
+    }
+  }
+
+  // autosave interval (fire-and-forget)
+  setInterval(() => { save(); }, 1500);
+
+  // ---------- Android ライフサイクル対応 ----------
+  // バックグラウンド移行時にセーブ / 戻るボタンでアプリ終了
+  document.addEventListener("deviceready", () => {
+    if (window.Capacitor?.Plugins?.App){
+      const CapApp = window.Capacitor.Plugins.App;
+      CapApp.addListener("appStateChange", ({ isActive }) => {
+        if (!isActive) save();
+      });
+      CapApp.addListener("backButton", ({ canGoBack }) => {
+        if (!canGoBack) CapApp.exitApp();
+      });
+    }
+  }, { once: true });
+
+  // ---------- Init ----------
+  (async () => {
+    if (!await load()){
+      nextEnemy();
+      state.player.hp = calcStats().hp;
+    }
+    normalizeItemCollections();
+    state.running = true; // 起動時は常に自動開始
+    renderAll();
+    requestAnimationFrame(loop);
+  })();
+})();
+</script>
+</body>
+</html>

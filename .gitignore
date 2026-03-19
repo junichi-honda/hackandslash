@@ -22,3 +22,7 @@ Desktop.ini
 # Temporary files
 *.tmp
 *.temp
+
+# Node / Capacitor
+node_modules/
+dist/

@@ -1,0 +1,45 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.example.hackandslash"
+    compileSdkVersion 34
+    defaultConfig {
+        applicationId "com.example.hackandslash"
+        // Android 8.0以上 (2026年時点でアクティブデバイスの97%以上をカバー)
+        // WebViewがCSS animations / CSS custom properties / crypto.randomUUID フォールバックをサポートする最低バージョン
+        minSdkVersion 26
+        targetSdkVersion 34
+        versionCode 1
+        versionName "0.8.5"
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:1.6.1"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:1.2.0"
+    implementation "androidx.core:core-splashscreen:1.0.1"
+
+    // Capacitor コア
+    implementation project(':capacitor-android')
+
+    // Capacitor プラグイン
+    implementation project(':capacitor-app')           // backButton / appStateChange ライフサイクル
+    implementation project(':capacitor-preferences')   // Android SharedPreferences セーブデータ永続化
+    implementation project(':capacitor-splash-screen') // スプラッシュ画面
+}
