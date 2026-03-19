@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ゲームの背景色 (#0b1220) に合わせてスプラッシュ前の白画面を防ぐ -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:background">#0b1220</item>
+    </style>
+</resources>
